@@ -1,20 +1,5 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": [
-    {
-      "idx": 0,
-      "version": "7",
-      "when": 1795835161746,
-      "tag": "0000_create_fridge",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1795837958124,
-      "tag": "0001_add_fridge_item_thumbnail",
-      "breakpoints": true
-    }
-  ]
+  "entries": []
 }

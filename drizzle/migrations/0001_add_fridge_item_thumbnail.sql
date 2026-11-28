@@ -1,1 +1,0 @@
-ALTER TABLE public.fridge_items ADD COLUMN IF NOT EXISTS image_thumb text;
