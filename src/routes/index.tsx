@@ -3,7 +3,7 @@ import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@ta
 import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { Apple, Beef, CalendarIcon, Croissant, CupSoda, Milk, Package, ScanLine, ShoppingBasket, Soup, Camera, ChefHat, Leaf, Loader2, PiggyBank, Radio, Refrigerator, Share2, Sparkles, Trash2, TriangleAlert, Check } from "lucide-react";
+import { Apple, Beef, CalendarIcon, Croissant, CupSoda, Milk, Package, ScanLine, ShoppingBasket, Soup, Camera, ChefHat, Leaf, Loader2, PiggyBank, Plus, Radio, Refrigerator, Share2, Sparkles, Trash2, TriangleAlert, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -173,7 +173,11 @@ function AddGroceries({ pending }: { pending: FridgeItem[] }) {
   });
   const confirmM = useMutation({
     mutationFn: () => confirm(),
-    onSuccess: (r) => { toast.success(`Beep! ${r.confirmed} item(s) locked into your fridge`); void invalidate(); },
+    onSuccess: (r) => {
+      toast.success(`${r.confirmed} item${r.confirmed === 1 ? "" : "s"} added to your fridge.`);
+      void invalidate();
+    },
+    onError: () => toast.error("Couldn't add items to your fridge. Please try again."),
   });
 
   async function onFile(f: File | undefined) {
@@ -185,14 +189,14 @@ function AddGroceries({ pending }: { pending: FridgeItem[] }) {
 
   return (
     <section className="rounded-3xl border bg-card p-6 shadow-sm">
-      <SectionTitle n="01" title="Add Groceries" sub="Scan a product — AI names it, suggests an expiry date, and you confirm or adjust it." />
+      <SectionTitle n="01" title="Add Groceries" sub="Scan your groceries and confirm their expiry dates before adding them to your fridge." />
       <input ref={uploadRef} type="file" accept="image/*" className="hidden" aria-label="Product photo" onChange={onChange} />
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" aria-label="Camera capture" onChange={onChange} />
       <div className="flex flex-col gap-3 sm:flex-row">
-        <Button size="lg" className="h-14 px-6 text-base" onClick={() => uploadRef.current?.click()} disabled={!hydrated || scanM.isPending}>
-          {scanM.isPending ? <Loader2 className="animate-spin" /> : <ScanLine />} Scan or Upload Product Photo
+        <Button size="lg" className="h-14 px-6 text-base whitespace-normal text-center [&_svg]:size-3.5" onClick={() => uploadRef.current?.click()} disabled={!hydrated || scanM.isPending}>
+          {scanM.isPending ? <Loader2 className="animate-spin" /> : <ScanLine />} Scan or Upload Photo
         </Button>
-        <Button size="lg" variant="outline" className="h-14" onClick={() => cameraRef.current?.click()} disabled={!hydrated || scanM.isPending}>
+        <Button size="lg" variant="outline" className="h-14 whitespace-normal text-center [&_svg]:size-3.5" onClick={() => cameraRef.current?.click()} disabled={!hydrated || scanM.isPending}>
           <Camera /> Use camera
         </Button>
         {scanM.isPending && <span className="self-center text-sm text-muted-foreground">Identifying product…</span>}
@@ -200,13 +204,12 @@ function AddGroceries({ pending }: { pending: FridgeItem[] }) {
 
       {pending.length > 0 && (
         <div className="mt-6">
-          <Badge variant="secondary" className="mb-3">Pending Verification</Badge>
+          <Badge variant="secondary" className="mb-3">Review Items</Badge>
           <div className="grid gap-4 md:grid-cols-2">{pending.map((p) => <PendingCard key={p.id} item={p} />)}</div>
           <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button size="lg" disabled={confirmM.isPending} onClick={() => confirmM.mutate()}>
-              <Radio /> Simulate Fridge Button Press
+            <Button size="lg" className="whitespace-normal text-center [&_svg]:size-3.5" disabled={confirmM.isPending} onClick={() => confirmM.mutate()}>
+              {confirmM.isPending ? <Loader2 className="animate-spin" /> : <Plus />} {confirmM.isPending ? "Adding..." : "Add to Fridge"}
             </Button>
-            <span className="text-sm text-muted-foreground">…or wait for your fridge to call the /api/fridge-event webhook.</span>
           </div>
         </div>
       )}
