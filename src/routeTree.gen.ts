@@ -10,33 +10,43 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiFridgeEventRouteImport } from './routes/api/fridge-event'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiFridgeEventRoute = ApiFridgeEventRouteImport.update({
+  id: '/api/fridge-event',
+  path: '/api/fridge-event',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/fridge-event': typeof ApiFridgeEventRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/fridge-event': typeof ApiFridgeEventRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/fridge-event': typeof ApiFridgeEventRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/api/fridge-event'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/api/fridge-event'
+  id: '__root__' | '/' | '/api/fridge-event'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiFridgeEventRoute: typeof ApiFridgeEventRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +58,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/fridge-event': {
+      id: '/api/fridge-event'
+      path: '/api/fridge-event'
+      fullPath: '/api/fridge-event'
+      preLoaderRoute: typeof ApiFridgeEventRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiFridgeEventRoute: ApiFridgeEventRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

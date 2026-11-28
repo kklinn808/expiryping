@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Fridge data lives in `public.fridge_items` (status: pending → in_fridge → consumed); only server code touches it via `supabaseAdmin`, because the app has no sign-in yet (single shared household).
+- Shelf-life estimates, days-left colours and savings maths live in `src/lib/shelf-life.ts` with tests in `src/test/shelf-life.test.ts`; keep UI and server using these helpers so numbers agree.
+- AI (image extraction, rescue recipes) uses `@lovable.dev/ai-gateway` Responses with strict JSON schemas in `src/lib/fridge.server.ts`.
+- `/api/fridge-event` requires header `x-fridge-secret` = `FRIDGE_WEBHOOK_SECRET`; it is an outside-caller endpoint, so it must keep verifying the caller.
