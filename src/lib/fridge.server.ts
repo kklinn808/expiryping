@@ -14,12 +14,13 @@ export type FridgeItem = {
   alert_enabled: boolean;
   price_sgd: number;
   weight_kg: number;
+  image_thumb: string | null;
 };
 
 export async function listAll(): Promise<FridgeItem[]> {
   const { data, error } = await supabaseAdmin
     .from("fridge_items")
-    .select("id,name,category,source,purchase_date,expiry_date,status,shared,alert_enabled,price_sgd,weight_kg")
+    .select("id,name,category,source,purchase_date,expiry_date,status,shared,alert_enabled,price_sgd,weight_kg,image_thumb")
     .order("expiry_date", { ascending: true })
     .limit(500);
   if (error) throw new Error(error.message);
@@ -83,7 +84,7 @@ const scanSchema = {
   },
 } as const;
 
-export async function scanImage(imageDataUrl: string, modes: Source[]) {
+export async function scanImage(imageDataUrl: string, modes: Source[], thumb: string | null = null) {
   const today = todayISO();
   const modeText = [
     modes.includes("purchase_date") ? "- 'purchase_date': items from a receipt or fresh/cooked food photo with no printed expiry. Read the purchase date from the receipt if visible." : "",
@@ -91,7 +92,7 @@ export async function scanImage(imageDataUrl: string, modes: Source[]) {
   ].filter(Boolean).join("\n");
   const res = await generateResponse({
     model: "openai/gpt-6.1-sol",
-    instructions: `You extract groceries from a photo for a Singapore household fridge tracker. Today is ${today}. Allowed sources:\n${modeText}\nOnly use allowed sources. Use short item names. Estimate price in SGD and weight in kg if not shown. Dates as YYYY-MM-DD; if a printed date omits the year, assume the next occurrence after today. Return an empty list if no food is visible.`,
+    instructions: `You identify grocery products in a photo (product name and category) for a Singapore household fridge tracker. Today is ${today}. Allowed sources:\n${modeText}\nOnly use allowed sources. Use short item names. Estimate price in SGD and weight in kg if not shown. Dates as YYYY-MM-DD; if a printed date omits the year, assume the next occurrence after today. Return an empty list if no food is visible.`,
     input: [
       {
         role: "user",
@@ -125,6 +126,7 @@ export async function scanImage(imageDataUrl: string, modes: Source[]) {
         status: "pending",
         price_sgd: Math.max(0, Math.min(500, i.price_sgd || 3)),
         weight_kg: Math.max(0, Math.min(20, i.weight_kg || 0.3)),
+        image_thumb: thumb,
       };
     })
     .slice(0, 40);

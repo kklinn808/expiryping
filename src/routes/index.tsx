@@ -3,17 +3,19 @@ import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@ta
 import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { Camera, ChefHat, Leaf, Loader2, PiggyBank, Radio, Refrigerator, Share2, Sparkles, Trash2, TriangleAlert, Check } from "lucide-react";
+import { Apple, Beef, CalendarIcon, Croissant, CupSoda, Milk, Package, ScanLine, ShoppingBasket, Soup, Camera, ChefHat, Leaf, Loader2, PiggyBank, Radio, Refrigerator, Share2, Sparkles, Trash2, TriangleAlert, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { format } from "date-fns";
 import {
   confirmPending, deleteItem, getRescueRecipes, listItems, markConsumed, scanGroceries, setShared, updatePending,
 } from "@/lib/fridge.functions";
-import { CATEGORIES, daysLeft, savings, todayISO, urgency, type Source } from "@/lib/shelf-life";
+import { CATEGORIES, SHELF_LIFE_DAYS, daysLeft, estimateExpiry, normaliseCategory, savings, todayISO, urgency, type Category } from "@/lib/shelf-life";
 import { fileToDataUrl } from "@/components/fridge/image-utils";
 import type { FridgeItem } from "@/lib/fridge.server";
 
@@ -115,80 +117,96 @@ function SectionTitle({ n, title, sub }: { n: string; title: string; sub: string
   );
 }
 
-const sourceLabel: Record<Source, string> = { purchase_date: "Purchase Date", printed_label: "Printed Label" };
+const categoryIcon: Record<string, typeof Apple> = {
+  Produce: Apple, Dairy: Milk, "Meat & Seafood": Beef, "Cooked Food": Soup, Bakery: Croissant,
+  Packaged: Package, Beverages: CupSoda, Other: ShoppingBasket,
+};
+
+function Thumb({ item, size = "size-16" }: { item: FridgeItem; size?: string }) {
+  const Icon = categoryIcon[item.category] ?? ShoppingBasket;
+  return item.image_thumb ? (
+    <img src={item.image_thumb} alt={item.name} loading="lazy" className={`${size} shrink-0 rounded-xl border object-cover`} />
+  ) : (
+    <div className={`${size} grid shrink-0 place-items-center rounded-xl border bg-muted text-muted-foreground`}><Icon className="size-1/2" /></div>
+  );
+}
+
+const isoToDate = (iso: string) => new Date(`${iso}T00:00:00`);
+const fmtDate = (iso: string) => format(isoToDate(iso), "EEE, d MMM yyyy");
+
+function ExpiryPicker({ value, onChange, label }: { value: string; onChange: (iso: string) => void; label: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="lg" aria-label={label} className="h-12 w-full justify-start border-2 border-primary/40 text-left font-medium">
+          <CalendarIcon className="text-primary" /> {fmtDate(value)}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="start">
+        <Calendar mode="single" selected={isoToDate(value)} defaultMonth={isoToDate(value)} initialFocus className="p-3 pointer-events-auto"
+          onSelect={(d) => { if (d) { onChange(format(d, "yyyy-MM-dd")); setOpen(false); } }} />
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 function AddGroceries({ pending }: { pending: FridgeItem[] }) {
   const qc = useQueryClient();
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [modes, setModes] = useState<Source[]>(["purchase_date", "printed_label"]);
-  const [preview, setPreview] = useState<string | null>(null);
+  const uploadRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
   const hydrated = useHydrated();
   const scan = useServerFn(scanGroceries);
   const confirm = useServerFn(confirmPending);
   const invalidate = () => qc.invalidateQueries({ queryKey: ["fridge-items"] });
 
   const scanM = useMutation({
-    mutationFn: (image: string) => scan({ data: { image, modes } }),
+    mutationFn: (v: { image: string; thumb: string }) =>
+      scan({ data: { image: v.image, thumb: v.thumb, modes: ["purchase_date", "printed_label"] } }),
     onSuccess: (r) => {
       if (r.error) toast.error(r.error);
-      else if (r.added === 0) toast.message("No food items found in that image.");
-      else toast.success(`${r.added} item${r.added > 1 ? "s" : ""} ready to verify`);
+      else if (r.added === 0) toast.message("No food product found in that photo.");
+      else toast.success(`${r.added} product${r.added > 1 ? "s" : ""} identified — check the expiry date`);
       void invalidate();
     },
     onError: () => toast.error("Upload failed. Please try again."),
   });
   const confirmM = useMutation({
     mutationFn: () => confirm(),
-    onSuccess: (r) => { toast.success(`Beep! ${r.confirmed} item(s) added to your fridge`); setPreview(null); void invalidate(); },
+    onSuccess: (r) => { toast.success(`Beep! ${r.confirmed} item(s) locked into your fridge`); void invalidate(); },
   });
 
   async function onFile(f: File | undefined) {
     if (!f) return;
-    const url = await fileToDataUrl(f);
-    setPreview(url);
-    scanM.mutate(url);
+    const [image, thumb] = await Promise.all([fileToDataUrl(f), fileToDataUrl(f, 160)]);
+    scanM.mutate({ image, thumb });
   }
+  const onChange = (e: React.ChangeEvent<HTMLInputElement>) => { void onFile(e.target.files?.[0]); e.target.value = ""; };
 
   return (
     <section className="rounded-3xl border bg-card p-6 shadow-sm">
-      <SectionTitle n="01" title="Add Groceries" sub="Snap a receipt, a food photo or an expiry label." />
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <Label className="mb-2 block text-xs uppercase tracking-wide text-muted-foreground">Tracking mode (pick one or both)</Label>
-          <ToggleGroup type="multiple" variant="outline" value={modes} onValueChange={(v) => v.length && setModes(v as Source[])}>
-            <ToggleGroupItem value="purchase_date" className="px-4">Estimate from Purchase Date</ToggleGroupItem>
-            <ToggleGroupItem value="printed_label" className="px-4">Read Printed Expiry Label</ToggleGroupItem>
-          </ToggleGroup>
-        </div>
-        <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" aria-label="Grocery image"
-          onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ""; }} />
-        <Button size="lg" onClick={() => fileRef.current?.click()} disabled={!hydrated || scanM.isPending}>
-          {scanM.isPending ? <Loader2 className="animate-spin" /> : <Camera />} Upload / capture photo
+      <SectionTitle n="01" title="Add Groceries" sub="Scan a product — AI names it, suggests an expiry date, and you confirm or adjust it." />
+      <input ref={uploadRef} type="file" accept="image/*" className="hidden" aria-label="Product photo" onChange={onChange} />
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" aria-label="Camera capture" onChange={onChange} />
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Button size="lg" className="h-14 px-6 text-base" onClick={() => uploadRef.current?.click()} disabled={!hydrated || scanM.isPending}>
+          {scanM.isPending ? <Loader2 className="animate-spin" /> : <ScanLine />} Scan or Upload Product Photo
         </Button>
+        <Button size="lg" variant="outline" className="h-14" onClick={() => cameraRef.current?.click()} disabled={!hydrated || scanM.isPending}>
+          <Camera /> Use camera
+        </Button>
+        {scanM.isPending && <span className="self-center text-sm text-muted-foreground">Identifying product…</span>}
       </div>
 
-      {(preview || pending.length > 0) && (
-        <div className="mt-6 grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
-          <div className="overflow-hidden rounded-2xl border bg-muted">
-            {preview ? <img src={preview} alt="Scanned groceries" className="h-full max-h-80 w-full object-contain" />
-              : <div className="grid h-48 place-items-center text-sm text-muted-foreground">No image this session</div>}
-          </div>
-          <div className="min-w-0">
-            <div className="mb-3 flex items-center gap-2">
-              <Badge variant="secondary">Pending Verification</Badge>
-              {scanM.isPending && <span className="text-sm text-muted-foreground">Reading image…</span>}
-            </div>
-            <div className="overflow-x-auto rounded-xl border">
-              <table className="w-full text-sm">
-                <thead className="bg-muted text-left text-xs uppercase text-muted-foreground">
-                  <tr><th className="p-2">Item</th><th className="p-2">Category</th><th className="p-2">Source</th><th className="p-2">Purchased</th><th className="p-2">Expiry</th><th /></tr>
-                </thead>
-                <tbody>{pending.map((p) => <PendingRow key={p.id} item={p} />)}</tbody>
-              </table>
-            </div>
-            <Button className="mt-4 w-full sm:w-auto" variant="default" size="lg" disabled={pending.length === 0 || confirmM.isPending} onClick={() => confirmM.mutate()}>
+      {pending.length > 0 && (
+        <div className="mt-6">
+          <Badge variant="secondary" className="mb-3">Pending Verification</Badge>
+          <div className="grid gap-4 md:grid-cols-2">{pending.map((p) => <PendingCard key={p.id} item={p} />)}</div>
+          <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <Button size="lg" disabled={confirmM.isPending} onClick={() => confirmM.mutate()}>
               <Radio /> Simulate Fridge Button Press
             </Button>
+            <span className="text-sm text-muted-foreground">…or wait for your fridge to call the /api/fridge-event webhook.</span>
           </div>
         </div>
       )}
@@ -196,28 +214,43 @@ function AddGroceries({ pending }: { pending: FridgeItem[] }) {
   );
 }
 
-function PendingRow({ item }: { item: FridgeItem }) {
+function PendingCard({ item }: { item: FridgeItem }) {
   const qc = useQueryClient();
   const [row, setRow] = useState(item);
   const save = useServerFn(updatePending);
   const del = useServerFn(deleteItem);
   const saveM = useMutation({
-    mutationFn: (r: FridgeItem) => save({ data: { id: r.id, name: r.name, category: r.category as (typeof CATEGORIES)[number], source: r.source, purchase_date: r.purchase_date, expiry_date: r.expiry_date } }),
+    mutationFn: (r: FridgeItem) => save({ data: { id: r.id, name: r.name, category: r.category as Category, source: r.source, purchase_date: r.purchase_date, expiry_date: r.expiry_date } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["fridge-items"] }),
     onError: () => toast.error("Couldn't save that change"),
   });
   const delM = useMutation({ mutationFn: () => del({ data: { id: item.id } }), onSuccess: () => qc.invalidateQueries({ queryKey: ["fridge-items"] }) });
   const commit = (patch: Partial<FridgeItem>) => { const next = { ...row, ...patch }; setRow(next); saveM.mutate(next); };
-  const sel = "h-9 rounded-md border bg-background px-2 text-sm";
+  const suggested = estimateExpiry(row.purchase_date, normaliseCategory(row.category));
+  const sel = "h-10 w-full rounded-md border bg-background px-2 text-sm";
   return (
-    <tr className="border-t">
-      <td className="p-2"><Input className="min-w-40" aria-label="Item name" value={row.name} onChange={(e) => setRow({ ...row, name: e.target.value })} onBlur={() => row.name && commit({})} /></td>
-      <td className="p-2"><select aria-label="Category" className={sel} value={row.category} onChange={(e) => commit({ category: e.target.value })}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></td>
-      <td className="p-2"><select aria-label="Source" className={sel} value={row.source} onChange={(e) => commit({ source: e.target.value as Source })}>{(["purchase_date", "printed_label"] as const).map((s) => <option key={s} value={s}>{sourceLabel[s]}</option>)}</select></td>
-      <td className="p-2"><Input type="date" aria-label="Purchase date" value={row.purchase_date} onChange={(e) => e.target.value && commit({ purchase_date: e.target.value })} /></td>
-      <td className="p-2"><Input type="date" aria-label="Expiry date" value={row.expiry_date} onChange={(e) => e.target.value && commit({ expiry_date: e.target.value })} /></td>
-      <td className="p-2"><Button variant="ghost" size="icon" aria-label={`Remove ${row.name}`} onClick={() => delM.mutate()}><Trash2 /></Button></td>
-    </tr>
+    <div className="rounded-2xl border p-4">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3">
+        <Thumb item={row} size="size-20" />
+        <div className="min-w-0 space-y-2">
+          <Input aria-label="Item name" value={row.name} onChange={(e) => setRow({ ...row, name: e.target.value })} onBlur={() => row.name && commit({})} />
+          <select aria-label="Category" className={sel} value={row.category}
+            onChange={(e) => { const c = normaliseCategory(e.target.value); commit({ category: c, expiry_date: estimateExpiry(row.purchase_date, c), source: "purchase_date" }); }}>
+            {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </div>
+        <Button variant="ghost" size="icon" aria-label={`Remove ${row.name}`} onClick={() => delM.mutate()}><Trash2 /></Button>
+      </div>
+      <div className="mt-3">
+        <Label className="mb-1 block text-xs uppercase tracking-wide text-muted-foreground">Expiry date</Label>
+        <ExpiryPicker label={`Expiry date for ${row.name}`} value={row.expiry_date} onChange={(d) => commit({ expiry_date: d, source: "printed_label" })} />
+        <p className="mt-1 text-xs text-muted-foreground">
+          {row.expiry_date === suggested
+            ? `Suggested from typical ${row.category} shelf life (${SHELF_LIFE_DAYS[normaliseCategory(row.category)]} days).`
+            : <>Set by you. <button type="button" className="underline" onClick={() => commit({ expiry_date: suggested, source: "purchase_date" })}>Use suggestion ({fmtDate(suggested)})</button></>}
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -247,20 +280,20 @@ function Inventory({ items }: { items: (FridgeItem & { days: number })[] }) {
       ) : (
         <ul className="divide-y rounded-xl border">
           {shown.map((i) => (
-            <li key={i.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 md:grid-cols-[minmax(0,1fr)_110px_auto]">
+            <li key={i.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-4 md:grid-cols-[auto_minmax(0,1fr)_110px_auto]">
+              <Thumb item={i} size="size-14" />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="truncate font-medium">{i.name}</span>
                   <Badge variant="outline">{i.category}</Badge>
-                  <Badge variant="secondary">{i.source === "printed_label" ? "From Label" : "From Receipt"}</Badge>
                   {i.shared && <Badge className="bg-accent text-accent-foreground">Shared</Badge>}
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">Bought {i.purchase_date} · Expires {i.expiry_date}</p>
+                <p className="mt-1 text-xs text-muted-foreground">Expires {fmtDate(i.expiry_date)}</p>
               </div>
               <span className={`w-fit rounded-full border px-3 py-1 font-mono text-sm ${urgencyClass[urgency(i.days)]}`}>
                 {i.days < 0 ? `${-i.days}d ago` : i.days === 0 ? "today" : `${i.days}d left`}
               </span>
-              <div className="col-span-2 flex gap-2 md:col-span-1">
+              <div className="col-span-3 flex gap-2 md:col-span-1">
                 <Button size="sm" onClick={() => consumeM.mutate(i.id)}><Check /> Consumed</Button>
                 <Button size="sm" variant={i.shared ? "secondary" : "outline"} onClick={() => shareM.mutate({ id: i.id, shared: !i.shared })}>
                   <Share2 /> {i.shared ? "Unshare" : "Share with Neighbor"}

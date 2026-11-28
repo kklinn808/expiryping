@@ -21,6 +21,7 @@ export type Database = {
           created_at: string
           expiry_date: string
           id: string
+          image_thumb: string | null
           name: string
           price_sgd: number
           purchase_date: string
@@ -36,6 +37,7 @@ export type Database = {
           created_at?: string
           expiry_date: string
           id?: string
+          image_thumb?: string | null
           name: string
           price_sgd?: number
           purchase_date?: string
@@ -51,6 +53,7 @@ export type Database = {
           created_at?: string
           expiry_date?: string
           id?: string
+          image_thumb?: string | null
           name?: string
           price_sgd?: number
           purchase_date?: string

@@ -15,12 +15,13 @@ export const scanGroceries = createServerFn({ method: "POST" })
     z.object({
       image: z.string().startsWith("data:image/").max(6_000_000),
       modes: z.array(z.enum(["purchase_date", "printed_label"])).min(1).max(2),
+      thumb: z.string().startsWith("data:image/").max(80_000).nullable(),
     }).parse(d),
   )
   .handler(async ({ data }) => {
     const { scanImage } = await import("./fridge.server");
     try {
-      return { added: await scanImage(data.image, data.modes), error: null as string | null };
+      return { added: await scanImage(data.image, data.modes, data.thumb), error: null as string | null };
     } catch (e) {
       console.error("scan failed", e);
       return { added: 0, error: "We couldn't read that image. Try a clearer photo." };
