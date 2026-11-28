@@ -5,7 +5,7 @@ export const Route = createFileRoute("/api/public/fridge-alerts")({
     handlers: {
       GET: async ({ request }) => {
         const { handleFridgeAlerts } = await import("@/lib/fridge-alerts.server");
-        return handleFridgeAlerts(request, process.env["FRIDGE_DEVICE_SECRET"]);
+        return handleFridgeAlerts(request);
       },
     },
   },
