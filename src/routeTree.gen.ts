@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiFridgeEventRouteImport } from './routes/api/fridge-event'
+import { Route as ApiPublicFridgeAlertsRouteImport } from './routes/api/public/fridge-alerts'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -22,31 +23,40 @@ const ApiFridgeEventRoute = ApiFridgeEventRouteImport.update({
   path: '/api/fridge-event',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicFridgeAlertsRoute = ApiPublicFridgeAlertsRouteImport.update({
+  id: '/api/public/fridge-alerts',
+  path: '/api/public/fridge-alerts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api/fridge-event': typeof ApiFridgeEventRoute
+  '/api/public/fridge-alerts': typeof ApiPublicFridgeAlertsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/fridge-event': typeof ApiFridgeEventRoute
+  '/api/public/fridge-alerts': typeof ApiPublicFridgeAlertsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/api/fridge-event': typeof ApiFridgeEventRoute
+  '/api/public/fridge-alerts': typeof ApiPublicFridgeAlertsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/fridge-event'
+  fullPaths: '/' | '/api/fridge-event' | '/api/public/fridge-alerts'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/fridge-event'
-  id: '__root__' | '/' | '/api/fridge-event'
+  to: '/' | '/api/fridge-event' | '/api/public/fridge-alerts'
+  id: '__root__' | '/' | '/api/fridge-event' | '/api/public/fridge-alerts'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiFridgeEventRoute: typeof ApiFridgeEventRoute
+  ApiPublicFridgeAlertsRoute: typeof ApiPublicFridgeAlertsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -65,12 +75,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiFridgeEventRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/fridge-alerts': {
+      id: '/api/public/fridge-alerts'
+      path: '/api/public/fridge-alerts'
+      fullPath: '/api/public/fridge-alerts'
+      preLoaderRoute: typeof ApiPublicFridgeAlertsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiFridgeEventRoute: ApiFridgeEventRoute,
+  ApiPublicFridgeAlertsRoute: ApiPublicFridgeAlertsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

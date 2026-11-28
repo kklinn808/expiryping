@@ -34,3 +34,4 @@ use the editor.
 - Shelf-life estimates, days-left colours and savings maths live in `src/lib/shelf-life.ts` with tests in `src/test/shelf-life.test.ts`; keep UI and server using these helpers so numbers agree.
 - AI (image extraction, rescue recipes) uses `@lovable.dev/ai-gateway` Responses with strict JSON schemas in `src/lib/fridge.server.ts`.
 - `/api/fridge-event` requires header `x-fridge-secret` = `FRIDGE_WEBHOOK_SECRET`; it is an outside-caller endpoint, so it must keep verifying the caller.
+- Device alert reads use a separate authenticated `/api/public/fridge-alerts` GET handler with a dedicated secret; keep its Singapore-calendar urgency helpers separate from the existing UI rules so device requirements do not change frontend behavior.
