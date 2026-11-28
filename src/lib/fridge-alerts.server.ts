@@ -1,4 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
 import { singaporeToday, toFridgeAlert, type AlertItem } from "./fridge-alerts";
 
 async function loadAlertItems(): Promise<AlertItem[]> {
@@ -21,17 +20,9 @@ async function loadAlertItems(): Promise<AlertItem[]> {
   }
 }
 
-export async function handleFridgeAlerts(request: Request, secret: string | undefined): Promise<Response> {
+export async function handleFridgeAlerts(request: Request): Promise<Response> {
   const headers = { "Cache-Control": "no-store" };
-  const given = request.headers.get("x-device-secret");
-  if (!secret || !given) {
-    return Response.json({ error: "unauthorized" }, { status: 401, headers });
-  }
-  const expectedBytes = Buffer.from(secret, "utf8");
-  const givenBytes = Buffer.from(given, "utf8");
-  if (expectedBytes.length !== givenBytes.length || !timingSafeEqual(expectedBytes, givenBytes)) {
-    return Response.json({ error: "unauthorized" }, { status: 401, headers });
-  }
+  // Temporary public read-only endpoint for synthetic hackathon data.
   if (request.method !== "GET") {
     return Response.json({ error: "method not allowed" }, { status: 405, headers: { ...headers, Allow: "GET" } });
   }
@@ -40,7 +31,7 @@ export async function handleFridgeAlerts(request: Request, secret: string | unde
     const items = await loadAlertItems();
     return Response.json({ items: items.map((item) => toFridgeAlert(item, today)) }, { headers });
   } catch {
-    // Never send or log database errors, credentials, or the device header.
+    // Never send or log database errors or credentials.
     return Response.json({ error: "unable to retrieve alerts" }, { status: 500, headers });
   }
 }
