@@ -340,14 +340,14 @@ function Recipes({ expiring }: { expiring: (FridgeItem & { days: number })[] }) 
     <section className="rounded-3xl border bg-ice p-6 text-primary-foreground shadow-sm">
       <span className="font-mono text-xs text-accent">03</span>
       <h2 className="text-2xl font-bold tracking-tight">AI Rescue Recipes</h2>
-      <p className="text-sm opacity-80">Two quick dishes using groceries expiring today or within the next 3 days. Check food is safe before cooking.</p>
+      <p className="text-sm opacity-80">Discover AI-powered recipe suggestions using groceries nearing expiry to reduce food waste.</p>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {expiring.map((e) => (
           <Badge key={e.id} variant="outline" className={e.days <= 1 ? "bg-danger/90 text-destructive-foreground border-danger" : "bg-warn text-foreground border-warn"}>
             {e.name} · {e.days === 0 ? "Today" : `${e.days}d left`}
           </Badge>
         ))}
-        {expiring.length === 0 && <span className="text-sm opacity-80">Nothing urgent right now — great job.</span>}
+        {expiring.length === 0 && <span className="text-sm opacity-80">No groceries nearing expiry. Check back when ingredients need rescuing.</span>}
       </div>
       <Button className="mt-5 bg-accent text-accent-foreground hover:bg-accent/90" disabled={expiring.length === 0 || m.isPending} onClick={() => m.mutate()}>
         {m.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />} Generate rescue recipes
