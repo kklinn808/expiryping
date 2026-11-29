@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { CATEGORIES, todayISO } from "./shelf-life";
+import { addDays, CATEGORIES, daysLeft, todayISO } from "./shelf-life";
 
 const id = z.string().uuid();
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -98,19 +98,19 @@ export const setShared = createServerFn({ method: "POST" })
   });
 
 export const getRescueRecipes = createServerFn({ method: "POST" })
-  .validator((d) => z.object({ items: z.array(z.string().max(80)).min(1).max(20) }).parse(d))
+  .validator((d) => z.object({ items: z.array(id).min(1).max(20) }).parse(d))
   .handler(async ({ data }) => {
     const { rescueRecipes } = await import("./fridge.server");
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { addDays } = await import("./shelf-life");
       const today = todayISO();
-      const { data: eligible, error } = await supabaseAdmin.from("fridge_items").select("name")
-        .eq("status", "in_fridge").gte("expiry_date", today).lte("expiry_date", addDays(today, 1)).in("name", data.items);
+      const { data: eligible, error } = await supabaseAdmin.from("fridge_items").select("name,expiry_date")
+        .eq("status", "in_fridge").gte("expiry_date", today).lte("expiry_date", addDays(today, 3)).in("id", data.items)
+        .order("expiry_date", { ascending: true });
       if (error) throw new Error(error.message);
-      const names = [...new Set((eligible ?? []).map((i) => i.name))];
-      if (names.length === 0) return { recipes: [], error: "No eligible unexpired food to rescue." };
-      return { recipes: await rescueRecipes(names), error: null as string | null };
+      const groceries = (eligible ?? []).map((i) => ({ name: i.name, daysLeft: daysLeft(i.expiry_date, today) }));
+      if (groceries.length === 0) return { recipes: [], error: "No eligible unexpired food to rescue." };
+      return { recipes: await rescueRecipes(groceries), error: null as string | null };
     } catch (e) {
       console.error("recipes failed", e);
       return { recipes: [], error: "Couldn't generate recipes right now. Try again shortly." };
