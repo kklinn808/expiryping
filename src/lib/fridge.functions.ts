@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { CATEGORIES } from "./shelf-life";
+import { CATEGORIES, todayISO } from "./shelf-life";
 
 const id = z.string().uuid();
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -65,8 +65,23 @@ export const markConsumed = createServerFn({ method: "POST" })
   .validator((d) => z.object({ id }).parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.from("fridge_items").update({ status: "consumed", shared: false }).eq("id", data.id);
+    const now = new Date();
+    const { data: rows, error } = await supabaseAdmin.from("fridge_items")
+      .update({ status: "consumed", shared: false, updated_at: now.toISOString() })
+      .eq("id", data.id).eq("status", "in_fridge").gte("expiry_date", todayISO(now)).select("id,expiry_date");
     if (error) throw new Error(error.message);
+    if (!rows?.length) throw new Error("Item is expired or no longer in your fridge.");
+    return { ok: true };
+  });
+
+export const discardExpired = createServerFn({ method: "POST" })
+  .validator((d) => z.object({ id }).parse(d))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await supabaseAdmin.from("fridge_items")
+      .delete().eq("id", data.id).eq("status", "in_fridge").lt("expiry_date", todayISO()).select("id");
+    if (error) throw new Error(error.message);
+    if (!rows?.length) throw new Error("Item is not expired or no longer in your fridge.");
     return { ok: true };
   });
 
@@ -74,8 +89,11 @@ export const setShared = createServerFn({ method: "POST" })
   .validator((d) => z.object({ id, shared: z.boolean() }).parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.from("fridge_items").update({ shared: data.shared }).eq("id", data.id);
+    let query = supabaseAdmin.from("fridge_items").update({ shared: data.shared }).eq("id", data.id).eq("status", "in_fridge");
+    if (data.shared) query = query.gte("expiry_date", todayISO());
+    const { data: rows, error } = await query.select("id");
     if (error) throw new Error(error.message);
+    if (!rows?.length) throw new Error("Item is expired or no longer in your fridge.");
     return { ok: true };
   });
 
@@ -84,7 +102,15 @@ export const getRescueRecipes = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { rescueRecipes } = await import("./fridge.server");
     try {
-      return { recipes: await rescueRecipes(data.items), error: null as string | null };
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { addDays } = await import("./shelf-life");
+      const today = todayISO();
+      const { data: eligible, error } = await supabaseAdmin.from("fridge_items").select("name")
+        .eq("status", "in_fridge").gte("expiry_date", today).lte("expiry_date", addDays(today, 1)).in("name", data.items);
+      if (error) throw new Error(error.message);
+      const names = [...new Set((eligible ?? []).map((i) => i.name))];
+      if (names.length === 0) return { recipes: [], error: "No eligible unexpired food to rescue." };
+      return { recipes: await rescueRecipes(names), error: null as string | null };
     } catch (e) {
       console.error("recipes failed", e);
       return { recipes: [], error: "Couldn't generate recipes right now. Try again shortly." };
