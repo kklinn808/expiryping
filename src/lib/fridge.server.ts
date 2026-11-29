@@ -15,12 +15,13 @@ export type FridgeItem = {
   price_sgd: number;
   weight_kg: number;
   image_thumb: string | null;
+  updated_at: string;
 };
 
 export async function listAll(): Promise<FridgeItem[]> {
   const { data, error } = await supabaseAdmin
     .from("fridge_items")
-    .select("id,name,category,source,purchase_date,expiry_date,status,shared,alert_enabled,price_sgd,weight_kg,image_thumb")
+    .select("id,name,category,source,purchase_date,expiry_date,status,shared,alert_enabled,price_sgd,weight_kg,image_thumb,updated_at")
     .order("expiry_date", { ascending: true })
     .limit(500);
   if (error) throw new Error(error.message);
