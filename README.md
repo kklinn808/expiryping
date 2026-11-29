@@ -1,83 +1,184 @@
-ExpiryPing
+# ExpiryPing
 
-A smarter fridge, a little less food waste.
+> A smarter fridge, a little less food waste.
 
-ExpiryPing is an AI-powered food management and IoT system designed to help households reduce food waste by keeping track of groceries, reminding users about expiry dates, and suggesting ways to use food before it goes to waste.
+**ExpiryPing** is an AI-powered food management and IoT system designed to help households reduce food waste by tracking groceries, reminding users about expiry dates, and suggesting ways to use food before it goes to waste.
 
-The Problem
+[![Live Demo](https://img.shields.io/badge/Live-Demo-008080)](https://expiry-ping.lovable.app/)
+![ESP32](https://img.shields.io/badge/Hardware-ESP32--S3-red)
+![Status](https://img.shields.io/badge/Status-Hackathon%20Prototype-blue)
+
+Developed for **What The Hack 2026** at Singapore University of Technology and Design (SUTD).
+
+---
+
+## The Problem
 
 We often buy groceries, leave them in the fridge, and eventually forget about them. By the time we remember, some of the food has already expired.
 
-Manually keeping track of every expiry date can be inconvenient, and mobile notifications are easy to overlook. ExpiryPing aims to make this process simpler by combining AI, a web application, and a physical notification device.
+Manually keeping track of every expiry date can be inconvenient, and mobile notifications are easy to overlook.
 
-How It Works
+ExpiryPing aims to simplify this process by combining artificial intelligence, a web application, and a physical notification device.
 
-1. Scan your groceries
+## How It Works
 
-Take or upload a picture of a grocery receipt, food item, or printed expiry label. AI identifies the groceries and reads their expiry dates or estimates their shelf life based on their food categories.
+### 1. Scan Your Groceries
 
-2. Review and track
+Take or upload a picture of a grocery receipt, food item, or printed expiry label.
 
-Users can review and correct the information before adding items to their digital fridge inventory. Groceries are automatically sorted according to their expiry dates.
+AI identifies the groceries and either reads their printed expiry dates or estimates their shelf life based on their food categories.
 
-3. Receive physical reminders
+### 2. Review and Track
+
+Users can review and correct the extracted information before adding groceries to their digital fridge inventory.
+
+Food items are automatically sorted according to their expiry dates, prioritising items that require immediate attention.
+
+### 3. Receive Physical Reminders
 
 An ESP32-powered device connects to the online inventory through Wi-Fi and provides visual and audible reminders without requiring users to constantly check the website.
 
-Red light: Food has expired or is expiring today or tomorrow.
+| Food Status | LED Indicator | Buzzer |
+| :--- | :---: | :--- |
+| Already expired | 🔴 Red | 5 beeps every 2 minutes |
+| Expires today or tomorrow | 🔴 Red | Silent |
+| Expires in 2–3 days | 🟡 Yellow | Silent |
+| Expires in 4 or more days | ⚫ Off | Silent |
+| Empty inventory | ⚫ Off | Silent |
 
-Yellow light: Food is expiring within 2–3 days.
+The ESP32 checks the latest inventory approximately every 30 seconds.
 
-Light off: No immediate expiry alerts.
+### 4. Rescue Food with AI
 
-Buzzer: Five short beeps every two minutes when expired food is detected.
+ExpiryPing generates AI-powered recipe suggestions using groceries that are nearing expiry.
 
-4. Rescue food with AI
+This helps users find practical ways to use ingredients they already have instead of buying additional groceries or throwing food away.
 
-The application generates recipe suggestions using groceries that are nearing expiry, helping users find practical ways to use ingredients they already have. Expired ingredients are excluded from recipe suggestions.
+Expired ingredients are excluded from recipe suggestions. Users should always check that food is safe before cooking or consuming it.
 
-5. Track your impact
+### 5. Track Your Impact
 
-Users can mark groceries as consumed or discard expired items. The dashboard estimates the money saved and carbon emissions avoided by rescuing food that was approaching expiry.
+Users can mark groceries as consumed or discard expired items from their inventory.
 
-What Makes ExpiryPing Different?
+The dashboard displays:
 
-ExpiryPing goes beyond simply displaying expiry dates on a screen. By combining AI with a physical IoT device, it helps users notice forgotten groceries even when they are not actively using the application.
+- Total groceries being tracked
+- Expired and approaching-expiry items
+- Estimated money saved (SGD)
+- Estimated carbon emissions avoided (CO₂)
+
+These estimates help users understand the potential financial and environmental benefits of reducing food waste.
+
+---
+
+## What Makes ExpiryPing Different?
+
+ExpiryPing goes beyond simply displaying expiry dates on a screen.
+
+By combining AI with a physical IoT device, it helps users notice forgotten groceries even when they are not actively using the application.
+
+The system focuses on three main principles:
+
+- **Convenience:** Reduce manual entry through AI-powered grocery scanning.
+- **Awareness:** Provide physical reminders through LEDs and a buzzer.
+- **Prevention:** Suggest recipes before groceries expire.
 
 The goal is not just to track food waste, but to help prevent it.
 
-How the System Is Connected
+## System Architecture
 
-Grocery Image → AI Recognition → Cloud Database → Web Application & ESP32 → Physical Alerts
+```mermaid
+flowchart TD
+    A[Grocery Receipt, Food Photo or Expiry Label]
+    B[AI Recognition and Expiry Estimation]
+    C[User Verification]
+    D[(Supabase Cloud Database)]
+    E[ExpiryPing Web Application]
+    F[REST API]
+    G[ESP32-S3]
+    H[RGB LED]
+    I[Active Buzzer]
+    J[AI Rescue Recipes]
 
-The ESP32 retrieves the latest inventory through an API approximately every 30 seconds, allowing the physical notification device to stay synchronized with the web application.
+    A --> B
+    B --> C
+    C --> D
+    D <--> E
+    D --> F
+    F --> G
+    G --> H
+    G --> I
+    E --> J
+```
 
-Technologies Used
+The web application manages the grocery inventory, while the ESP32 retrieves the latest expiry information through a REST API and updates its physical indicators accordingly.
 
-Lovable — Web application development
+## Technologies Used
 
-React and TypeScript — User interface and application logic
+| Technology | Purpose |
+| :--- | :--- |
+| Lovable | Web application development |
+| React | Frontend user interface |
+| TypeScript | Application logic |
+| Supabase | Cloud database and inventory storage |
+| Artificial Intelligence | Grocery recognition, expiry extraction and recipe generation |
+| ESP32-S3 | IoT microcontroller |
+| Arduino IDE | Microcontroller development |
+| C++ | Hardware programming |
+| REST API | Communication between software and hardware |
+| Wi-Fi | Wireless connectivity |
 
-Supabase — Cloud database
+## Hardware Components
 
-AI — Grocery recognition, expiry extraction and recipe generation
+The physical notification prototype consists of:
 
-ESP32-S3 — IoT microcontroller
+- ESP32-S3-DevKitC-1
+- HW-478 RGB LED module
+- HW-512 active buzzer
+- Resistors
+- Breadboard
+- Jumper wires
+- USB power supply
 
-Arduino IDE and C++ — Microcontroller programming
+### GPIO Configuration
 
-RGB LED and active buzzer — Physical notifications
+| Component | ESP32 GPIO |
+| :--- | :---: |
+| RGB LED — Red | GPIO 5 |
+| RGB LED — Green | GPIO 4 |
+| Buzzer control | GPIO 7 |
 
-REST API and Wi-Fi — Communication between software and hardware
+## Future Possibilities
 
-Future Possibilities
+ExpiryPing is currently a working hackathon prototype, with opportunities for further development:
 
-ExpiryPing is currently a working hackathon prototype. Future improvements could include personalised food storage recommendations, more accurate shelf-life estimates, household-specific inventories, and integration with existing smart home systems.
+- [ ] Personalised food storage recommendations
+- [ ] More accurate shelf-life estimation
+- [ ] Individual household accounts and inventories
+- [ ] Smart home integration
+- [ ] Improved hardware enclosure
+- [ ] Mobile notifications
+- [ ] More detailed food waste analytics
+- [ ] Production-ready API authentication and security
 
-Try It Out
+## Try It Out
 
-Live application: https://expiry-ping.lovable.app/
+**Live application:** [ExpiryPing](https://expiry-ping.lovable.app/)
 
-Developed for What The Hack 2026 at Singapore University of Technology and Design (SUTD).
+The current version demonstrates the integration of AI-powered grocery management, cloud computing, and physical IoT notifications.
 
-Waste less. Save more. Make every grocery count.
+## Acknowledgements
+
+Developed for **What The Hack 2026** at Singapore University of Technology and Design (SUTD).
+
+Built using Lovable, Supabase, AI technologies, and the ESP32 platform.
+
+---
+
+<div align="center">
+
+**Waste less. Save more. Make every grocery count.**
+
+*ExpiryPing — A smarter approach to everyday food waste.*
+
+</div>
