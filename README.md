@@ -4,7 +4,7 @@
 
 **ExpiryPing** is an AI-powered food management and IoT system designed to help households reduce food waste by tracking groceries, reminding users about expiry dates, and suggesting ways to use food before it goes to waste.
 
-[![Live Demo](https://img.shields.io/badge/Live-Demo-008080)](https://expiry-ping.lovable.app/)
+[![Live Demo](https://img.shields.io/badge/Live-Demo-008080)](https://expiryping.lovable.app/)
 ![ESP32](https://img.shields.io/badge/Hardware-ESP32--S3-red)
 ![Status](https://img.shields.io/badge/Status-Hackathon%20Prototype-blue)
 
@@ -163,7 +163,7 @@ ExpiryPing is currently a working hackathon prototype, with opportunities for fu
 
 ## Try It Out
 
-**Live application:** [ExpiryPing](https://expiry-ping.lovable.app/)
+**Live application:** [ExpiryPing](https://expiryping.lovable.app/)
 
 The current version demonstrates the integration of AI-powered grocery management, cloud computing, and physical IoT notifications.
 
