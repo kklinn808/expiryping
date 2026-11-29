@@ -55,12 +55,23 @@ export function urgency(days: number): Urgency {
   return "green";
 }
 
-export function savings(consumed: { price_sgd: number; weight_kg: number }[]) {
-  const sgd = consumed.reduce((s, i) => s + Number(i.price_sgd), 0);
-  const kg = consumed.reduce((s, i) => s + Number(i.weight_kg), 0);
+export function savings(consumed: { price_sgd: number; weight_kg: number; expiry_date: string; updated_at: string }[]) {
+  // Freeze eligibility at consumption, not at the current date.
+  const rescued = consumed.filter((i) => {
+    const consumedAt = new Date(i.updated_at);
+    if (!Number.isFinite(consumedAt.getTime())) return false;
+    const days = daysLeft(i.expiry_date, todayISO(consumedAt));
+    return days >= 0 && days <= 3;
+  });
+  const sgd = rescued.reduce((s, i) => s + Number(i.price_sgd), 0);
+  const kg = rescued.reduce((s, i) => s + Number(i.weight_kg), 0);
   return { sgd: Math.round(sgd * 100) / 100, co2Kg: Math.round(kg * CO2_PER_KG * 10) / 10 };
 }
 
-export function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
+export function todayISO(now = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone: "Asia/Singapore", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(now);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value;
+  return `${part("year")}-${part("month")}-${part("day")}`;
 }
