@@ -13,7 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar";
 import { format } from "date-fns";
 import {
-  confirmPending, deleteItem, getRescueRecipes, listItems, markConsumed, scanGroceries, setShared, updatePending,
+  confirmPending, deleteItem, discardExpired, getRescueRecipes, listItems, markConsumed, scanGroceries, setShared, updatePending,
 } from "@/lib/fridge.functions";
 import { CATEGORIES, SHELF_LIFE_DAYS, daysLeft, estimateExpiry, normaliseCategory, savings, todayISO, urgency, type Category } from "@/lib/shelf-life";
 import { fileToDataUrl } from "@/components/fridge/image-utils";
@@ -53,7 +53,8 @@ function Index() {
   const fridge = items.filter((i) => i.status === "in_fridge");
   const consumed = items.filter((i) => i.status === "consumed");
   const withDays = fridge.map((i) => ({ ...i, days: daysLeft(i.expiry_date, today) }));
-  const red = withDays.filter((i) => urgency(i.days) === "red").length;
+  const expired = withDays.filter((i) => i.days < 0).length;
+  const red = withDays.filter((i) => i.days >= 0 && urgency(i.days) === "red").length;
   const yellow = withDays.filter((i) => urgency(i.days) === "yellow").length;
   const saved = savings(consumed);
 
@@ -76,9 +77,10 @@ function Index() {
           <Stat icon={<Refrigerator className="size-5" />} label="Items tracked" value={String(fridge.length)} />
           <Stat
             icon={<TriangleAlert className="size-5" />}
-            label="Expiring soon"
+            label="Expiry alerts"
             value={
-              <span className="flex items-baseline gap-3">
+              <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                {expired > 0 && <span className="text-danger">{expired} <span className="text-sm text-muted-foreground">expired</span></span>}
                 <span className="text-danger">{red}</span>
                 <span className="text-base text-muted-foreground">urgent</span>
                 <span className="text-warn">{yellow}</span>
@@ -87,12 +89,12 @@ function Index() {
             }
           />
           <Stat icon={<PiggyBank className="size-5" />} label="Est. saved" value={`S$${saved.sgd.toFixed(2)}`} />
-          <Stat icon={<Leaf className="size-5" />} label="CO₂ reduced" value={`${saved.co2Kg} kg`} />
+          <Stat icon={<Leaf className="size-5" />} label="Est. CO₂ avoided" value={`${saved.co2Kg} kg`} />
         </section>
 
         <AddGroceries pending={pending} />
         <Inventory items={withDays} />
-        <Recipes expiring={withDays.filter((i) => i.days < 2)} />
+        <Recipes key={JSON.stringify(withDays.filter((i) => i.days >= 0 && i.days < 2).map((i) => [i.id, i.name, i.expiry_date]))} expiring={withDays.filter((i) => i.days >= 0 && i.days < 2)} />
       </main>
     </div>
   );
@@ -262,10 +264,13 @@ function Inventory({ items }: { items: (FridgeItem & { days: number })[] }) {
   const [community, setCommunity] = useState(false);
   const consume = useServerFn(markConsumed);
   const share = useServerFn(setShared);
+  const discard = useServerFn(discardExpired);
   const inv = () => qc.invalidateQueries({ queryKey: ["fridge-items"] });
-  const consumeM = useMutation({ mutationFn: (id: string) => consume({ data: { id } }), onSuccess: () => { toast.success("Nice — food saved!"); void inv(); } });
-  const shareM = useMutation({ mutationFn: (v: { id: string; shared: boolean }) => share({ data: v }), onSuccess: (_r, v) => { toast.success(v.shared ? "Posted to the Community Sharing board" : "Removed from the board"); void inv(); } });
-  const shown = community ? items.filter((i) => i.shared) : items;
+  const consumeM = useMutation({ mutationFn: (id: string) => consume({ data: { id } }), onSuccess: () => { toast.success("Marked as consumed."); void inv(); }, onError: () => { toast.error("Couldn't mark this item as consumed. Check its expiry date."); void inv(); } });
+  const shareM = useMutation({ mutationFn: (v: { id: string; shared: boolean }) => share({ data: v }), onSuccess: (_r, v) => { toast.success(v.shared ? "Posted to the Community Sharing board" : "Removed from the board"); void inv(); }, onError: () => { toast.error("Couldn't update sharing. Check the expiry date."); void inv(); } });
+  const discardM = useMutation({ mutationFn: (id: string) => discard({ data: { id } }), onSuccess: () => { toast.success("Expired item removed from your fridge."); void inv(); }, onError: () => { toast.error("Couldn't remove the item. Please try again."); void inv(); } });
+  const busy = consumeM.isPending || shareM.isPending || discardM.isPending;
+  const shown = community ? items.filter((i) => i.shared && i.days >= 0) : items;
 
   return (
     <section className="rounded-3xl border bg-card p-6 shadow-sm">
@@ -289,18 +294,24 @@ function Inventory({ items }: { items: (FridgeItem & { days: number })[] }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="truncate font-medium">{i.name}</span>
                   <Badge variant="outline">{i.category}</Badge>
-                  {i.shared && <Badge className="bg-accent text-accent-foreground">Shared</Badge>}
+                  {i.shared && i.days >= 0 && <Badge className="bg-accent text-accent-foreground">Shared</Badge>}
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">Expires {fmtDate(i.expiry_date)}</p>
               </div>
               <span className={`w-fit rounded-full border px-3 py-1 font-mono text-sm ${urgencyClass[urgency(i.days)]}`}>
-                {i.days < 0 ? `${-i.days}d ago` : i.days === 0 ? "today" : `${i.days}d left`}
+                {i.days < 0 ? "Expired" : i.days === 0 ? "Today" : `${i.days}d left`}
               </span>
               <div className="col-span-3 flex gap-2 md:col-span-1">
-                <Button size="sm" onClick={() => consumeM.mutate(i.id)}><Check /> Consumed</Button>
-                <Button size="sm" variant={i.shared ? "secondary" : "outline"} onClick={() => shareM.mutate({ id: i.id, shared: !i.shared })}>
-                  <Share2 /> {i.shared ? "Unshare" : "Share with Neighbor"}
-                </Button>
+                {i.days < 0 ? (
+                  <Button size="sm" variant="destructive" disabled={busy} onClick={() => { if (window.confirm(`Throw away ${i.name} and remove it from your fridge inventory?`)) discardM.mutate(i.id); }}><Trash2 /> Throw away</Button>
+                ) : (
+                  <>
+                    <Button size="sm" disabled={busy} onClick={() => consumeM.mutate(i.id)}><Check /> Consumed</Button>
+                    <Button size="sm" disabled={busy} variant={i.shared ? "secondary" : "outline"} onClick={() => shareM.mutate({ id: i.id, shared: !i.shared })}>
+                      <Share2 /> {i.shared ? "Unshare" : "Share with Neighbor"}
+                    </Button>
+                  </>
+                )}
               </div>
             </li>
           ))}
@@ -321,7 +332,7 @@ function Recipes({ expiring }: { expiring: FridgeItem[] }) {
     <section className="rounded-3xl border bg-ice p-6 text-primary-foreground shadow-sm">
       <span className="font-mono text-xs text-accent">03</span>
       <h2 className="text-2xl font-bold tracking-tight">AI Rescue Recipes</h2>
-      <p className="text-sm opacity-80">Two 15-minute dishes using items expiring in under 2 days.</p>
+      <p className="text-sm opacity-80">Two 15-minute dishes using unexpired items expiring today or tomorrow. Check food is safe before cooking.</p>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {expiring.map((e) => <Badge key={e.id} className="bg-danger/90 text-destructive-foreground">{e.name}</Badge>)}
         {expiring.length === 0 && <span className="text-sm opacity-80">Nothing urgent right now — great job.</span>}
